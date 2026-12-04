@@ -400,6 +400,18 @@ WAR 名固定为 `course-system`，因此上下文路径就是 `/course-system`�
 | 层内断言 | DAO 14 项、Service 31 项（含依赖注入替身与反射校验） |
 | 日志安全 | 已确认服务端日志无明文密码、无会话 ID |
 
+### 10.1 对照指南第 10 节「开发与自测步骤」
+
+| 步骤 | 要求 | 本项目的证据 |
+|---|---|---|
+| 1 | 安装 JDK/Maven/Tomcat/数据库，确认 Maven 使用 JDK 17 | `java -version` → `17.0.21.1`；`mvn -v` → `Java version: 17.0.21.1, runtime: ...jdk-17` |
+| 2 | 建工程、存 Model、配依赖、建库、配容器环境变量 | 依赖仅 2 个（servlet-api:provided + 驱动:compile）；`db/init.sql` 幂等；`COURSE_DB_*` 为用户级变量（注册表持久化，重启后仍生效），Tomcat 进程继承 |
+| 3 | 依次完成 DAO → Service → Controller → View，先验下层 | 每层完成后即独立验证：DAO 14 项 → Service 31 项 → HTTP 27 项 → 页面 5 场景，下层通过后才写上层 |
+| 4 | `mvn clean package` 后清除旧部署再部署，避免跑旧代码 | 删除 `target` 后 clean package（2.6 s）；停止容器 → 删除 `webapps/course-system` 与 `work/Catalina/.../course-system` → 部署新 WAR。WAR 构建于 15:38:36，容器解包于 15:40:42，确为本次产物 |
+| 5 | 访问 `index.html`，确认资源与 API 均来自同一应用 | Network 面板共 6 个请求：`index.html`、`styles.css`、`api/login`、`courses.html`、`styles.css`、`api/courses`；**外部域名 0 个**，路径全部在 `/course-system/` 下，全部 200 |
+| 6 | 用 DevTools 观察状态码、JSON、Cookie；不上传真实密码与会话 ID | 状态码全 200、无加载失败；响应顶层键 `code/message/data`，`credits` 为数字；`Cache-Control: no-store`；`JSESSIONID` 的 `HttpOnly=true`、`Path=/course-system`，`document.cookie` 为空串；`localStorage`/`sessionStorage` 均 0 项，URL 不含密码；仓库中无真实密码、无会话 ID（`init.sql` 与第 8 节的账号为指南给定的虚构测试数据） |
+| 7 | 逐项验收、检查层次边界、确保可从源码重建 | T01–T15 见上表；静态 import 检查：dao 无 servlet/session 引用、service 无 servlet 引用（仅在 Javadoc 中声明该约束）、model 不引用其他层；`git clone` 到独立目录后 `mvn clean package` 成功，证明不依赖 IDE 运行状态 |
+
 ---
 
 ## 11. 已知问题与说明
