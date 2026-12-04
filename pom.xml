@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>edu.course</groupId>
+    <artifactId>course-system</artifactId>
+    <version>1.0.0</version>
+    <packaging>war</packaging>
+
+    <properties>
+        <!-- 编译目标固定 Java 17（实验统一要求） -->
+        <maven.compiler.release>17</maven.compiler.release>
+        <!-- 源码、HTML、请求参数、JSON 响应统一 UTF-8 -->
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    </properties>
+
+    <dependencies>
+
+        <!-- Servlet API：由 Tomcat 提供，不能打进 WAR，故 scope=provided -->
+        <dependency>
+            <groupId>jakarta.servlet</groupId>
+            <artifactId>jakarta.servlet-api</artifactId>
+            <version>6.0.0</version>
+            <scope>provided</scope>
+        </dependency>
+
+        <!--
+            数据库驱动：本实验唯一允许增加的应用依赖。
+            本机使用 MariaDB 11.4（MySQL 协议兼容），故用官方 JDBC 驱动。
+            保持默认 compile 作用域，确保 JAR 被打进 WEB-INF/lib。
+
+            若改用 MySQL 8.x，替换为：
+            <groupId>com.mysql</groupId>
+            <artifactId>mysql-connector-j</artifactId>
+            <version>9.1.0</version>
+            同时把 COURSE_DB_URL 改为 jdbc:mysql:// 前缀。
+        -->
+        <dependency>
+            <groupId>org.mariadb.jdbc</groupId>
+            <artifactId>mariadb-java-client</artifactId>
+            <version>3.5.11</version>
+        </dependency>
+
+        <!--
+            禁止添加以下依赖（实验指南第 3 节明令）：
+            Spring / Spring Boot、MyBatis、Hibernate、JPA 实现、
+            Jackson / Gson / Fastjson、Lombok、
+            Vue / React / jQuery / Bootstrap、外部 CDN 脚本、
+            任何连接池（Druid / HikariCP / DBCP）或第三方 DAO 封装。
+            JSON 序列化由 Controller 层用标准 Java 手写完成。
+        -->
+
+    </dependencies>
+
+    <build>
+
+        <!-- 生成的 WAR 文件名必须为 course-system.war，部署上下文即 /course-system -->
+        <finalName>course-system</finalName>
+
+        <plugins>
+
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <version>3.13.0</version>
+            </plugin>
+
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-war-plugin</artifactId>
+                <version>3.4.0</version>
+                <configuration>
+                    <!-- 本实验不使用 web.xml，全部走 @WebServlet 注解 -->
+                    <failOnMissingWebXml>false</failOnMissingWebXml>
+                </configuration>
+            </plugin>
+
+        </plugins>
+
+    </build>
+
+</project>

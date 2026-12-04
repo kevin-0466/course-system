@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>登录 - 高校选课系统</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="./css/styles.css">
+</head>
+<body class="page-auth">
+
+<main class="card">
+    <header class="card__head">
+        <h1>高校选课系统</h1>
+        <p class="muted">请使用学号登录，登录后可查看本学期的可选课程</p>
+    </header>
+
+    <form id="login-form" class="form" novalidate>
+        <div class="field">
+            <label for="studentId">学号</label>
+            <input id="studentId" name="studentId" type="text"
+                   autocomplete="username" inputmode="numeric" spellcheck="false"
+                   placeholder="请输入学号">
+        </div>
+
+        <div class="field">
+            <label for="password">密码</label>
+            <input id="password" name="password" type="password"
+                   autocomplete="current-password"
+                   placeholder="请输入密码">
+        </div>
+
+        <p id="message" class="message" role="alert" aria-live="polite"></p>
+
+        <button id="submit" class="btn" type="submit">登 录</button>
+    </form>
+</main>
+
+<script>
+(function () {
+    'use strict';
+
+    var form = document.getElementById('login-form');
+    var messageEl = document.getElementById('message');
+    var submitBtn = document.getElementById('submit');
+
+    /** 在页面内提示区显示文本；kind 取 error / pending，空则清空 */
+    function showMessage(text, kind) {
+        messageEl.textContent = text;
+        messageEl.className = 'message' + (kind ? ' message--' + kind : '');
+    }
+
+    form.addEventListener('submit', function (event) {
+        event.preventDefault();
+
+        // 取原始输入：不做 trim，避免改变用户实际提交的内容
+        var studentId = form.elements.studentId.value;
+        var password = form.elements.password.value;
+
+        // 仅在前端拦明显空输入，真正的合法性判定由服务端负责
+        if (studentId.trim() === '' || password.trim() === '') {
+            showMessage('请输入学号和密码', 'error');
+            return;
+        }
+
+        submitBtn.disabled = true;
+        showMessage('正在登录…', 'pending');
+
+        fetch('./api/login', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8'},
+            // 表单编码交给 URLSearchParams，自动处理 & = 等字符
+            body: new URLSearchParams({studentId: studentId, password: password}),
+            credentials: 'same-origin'
+        }).then(function (response) {
+            return response.json().catch(function () {
+                return null;  // 响应不是 JSON 时按未知错误处理
+            }).then(function (result) {
+                return {status: response.status, ok: response.ok, result: result};
+            });
+        }).then(function (reply) {
+            if (reply.ok && reply.result && reply.result.code === 'SUCCESS') {
+                // 登录成功：立即清空表单中的密码，再进入课程页
+                form.elements.password.value = '';
+                showMessage('登录成功，正在进入…', 'pending');
+                window.location.replace('./courses.html');
+                return;
+            }
+            // 失败：按状态码给出提示，不依赖 message 文本做判断
+            if (reply.status === 400) {
+                showMessage('学号和密码参数无效，请重新输入', 'error');
+            } else if (reply.status === 401) {
+                showMessage('学号或密码错误', 'error');
+            } else {
+                showMessage('服务器暂时不可用（HTTP ' + reply.status + '），请稍后重试', 'error');
+            }
+            submitBtn.disabled = false;
+        }).catch(function () {
+            // 网络中断、DNS 失败等
+            showMessage('网络异常，无法连接服务器，请检查网络后重试', 'error');
+            submitBtn.disabled = false;
+        });
+    });
+})();
+</script>
+
+</body>
+</html>

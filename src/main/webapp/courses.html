@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>可选课程 - 高校选课系统</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="./css/styles.css">
+</head>
+<body>
+
+<header class="topbar">
+    <h1>可选课程</h1>
+    <span id="summary" class="muted"></span>
+</header>
+
+<main class="container">
+    <p id="status" class="message" role="status" aria-live="polite"></p>
+
+    <section id="panel" class="panel" hidden>
+        <div class="panel__head">
+            <h2>本学期课程</h2>
+            <button id="reload" class="btn btn--ghost" type="button">刷新</button>
+        </div>
+        <div class="panel__body">
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                    <tr>
+                        <th>课程号</th>
+                        <th>课程名称</th>
+                        <th>任课教师</th>
+                        <th>学分</th>
+                        <th>容量</th>
+                        <th>剩余名额</th>
+                    </tr>
+                    </thead>
+                    <tbody id="course-body"></tbody>
+                </table>
+            </div>
+            <p id="empty" class="empty" hidden>当前没有可选课程（所有课程均已满员）。</p>
+        </div>
+    </section>
+
+    <p class="footnote">仅显示剩余名额大于 0 的课程。</p>
+</main>
+
+<script>
+(function () {
+    'use strict';
+
+    var statusEl = document.getElementById('status');
+    var summaryEl = document.getElementById('summary');
+    var panelEl = document.getElementById('panel');
+    var bodyEl = document.getElementById('course-body');
+    var emptyEl = document.getElementById('empty');
+    var reloadBtn = document.getElementById('reload');
+
+    var redirectTimer = null;
+
+    /** 显示状态提示；kind 取 error / pending，空字符串则清空 */
+    function showStatus(text, kind) {
+        statusEl.textContent = text;
+        statusEl.className = 'message' + (kind ? ' message--' + kind : '');
+    }
+
+    /** 回到登录页：无有效会话时只提示，不渲染任何课程数据 */
+    function backToLogin(text) {
+        showStatus(text, 'error');
+        panelEl.hidden = true;
+        summaryEl.textContent = '';
+        if (redirectTimer === null) {
+            redirectTimer = window.setTimeout(function () {
+                window.location.replace('./index.html');
+            }, 1200);
+        }
+    }
+
+    function errorState(text) {
+        showStatus(text, 'error');
+        panelEl.hidden = true;
+        summaryEl.textContent = '';
+    }
+
+    /** 渲染课程表格：一律用 textContent，绝不拼接 HTML */
+    function render(courses) {
+        bodyEl.textContent = '';
+
+        if (courses.length === 0) {
+            panelEl.hidden = false;
+            emptyEl.hidden = false;
+            summaryEl.textContent = '共 0 门';
+            showStatus('', '');
+            return;
+        }
+
+        var fragment = document.createDocumentFragment();
+        courses.forEach(function (course) {
+            var row = document.createElement('tr');
+
+            appendCell(row, course.courseId);
+            appendCell(row, course.courseName);
+            appendCell(row, course.teacherName);
+            appendNumberCell(row, course.credits);
+            appendNumberCell(row, course.capacity);
+
+            // 剩余名额用标签呈现，名额偏少时换色（仅改 class，不涉及 HTML 注入）
+            var cell = document.createElement('td');
+            var tag = document.createElement('span');
+            tag.className = 'tag' + (Number(course.remaining) <= 5 ? ' tag--tight' : '');
+            tag.textContent = String(course.remaining);
+            cell.appendChild(tag);
+            row.appendChild(cell);
+
+            fragment.appendChild(row);
+        });
+
+        bodyEl.appendChild(fragment);
+        emptyEl.hidden = true;
+        panelEl.hidden = false;
+        summaryEl.textContent = '共 ' + courses.length + ' 门';
+        showStatus('', '');
+    }
+
+    function appendCell(row, value) {
+        var cell = document.createElement('td');
+        cell.textContent = (value === null || value === undefined) ? '' : String(value);
+        row.appendChild(cell);
+    }
+
+    function appendNumberCell(row, value) {
+        var cell = document.createElement('td');
+        cell.className = 'num';
+        cell.textContent = String(value);
+        row.appendChild(cell);
+    }
+
+    function loadCourses() {
+        reloadBtn.disabled = true;
+        panelEl.hidden = true;
+        showStatus('正在加载课程…', 'pending');
+
+        fetch('./api/courses', {credentials: 'same-origin'})
+            .then(function (response) {
+                if (response.status === 401) {
+                    backToLogin('登录状态已失效，正在返回登录页…');
+                    return null;
+                }
+                if (!response.ok) {
+                    errorState('服务器返回异常（HTTP ' + response.status + '），请稍后重试');
+                    return null;
+                }
+                return response.json().catch(function () {
+                    return null;  // 解析异常
+                }).then(function (result) {
+                    if (!result || result.code !== 'SUCCESS' || !Array.isArray(result.data)) {
+                        errorState('响应格式异常，请稍后重试');
+                        return null;
+                    }
+                    return result.data;
+                });
+            })
+            .then(function (courses) {
+                if (courses) {
+                    render(courses);
+                }
+            })
+            .catch(function () {
+                errorState('网络异常，无法获取课程数据，请检查网络后重试');
+            })
+            .then(function () {
+                reloadBtn.disabled = false;
+            });
+    }
+
+    reloadBtn.addEventListener('click', loadCourses);
+
+    loadCourses();
+})();
+</script>
+
+</body>
+</html>
